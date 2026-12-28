@@ -1,0 +1,352 @@
+<title>Disconnect with a dead key</title>
+<meta name="claude:search" content="Clickable dummy of the customer side of the Disconnect flow when a sequencer API key is invalid. Two tracks of four screens: what the dashboard does today in the pull request, and a proposed design where the message stays on the domain. Click through the sequencer card, the banner, the toast and the notice. Also called a mock, prototype or walkthrough.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* Layout: a review page. Left, a mock of the domain sheet (Sequencers tab) built from the real dashboard markup.
+     Right, three plain answers per screen. Two tracks: built in PR #1224, and a proposal. */
+  :root {
+    --bg: #f6f6f7;
+    --panel: #ffffff;
+    --fg: #18181b;
+    --muted: #6b6b73;
+    --line: #e2e2e6;
+    --accent: #3b4cca;
+    --accent-soft: #eceefb;
+    --warn-bg: #fffbeb;
+    --warn-line: #f3dc8f;
+    --warn-fg: #6f3b0a;
+    --bad: #b42318;
+    --bad-soft: #fdecea;
+    --ok-bg: #d6f3e6;
+    --ok-fg: #0b5d44;
+    --toast-bg: #18181b;
+    --toast-fg: #fafafa;
+    --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1012; --panel: #18181b; --fg: #f4f4f5; --muted: #a1a1aa; --line: #2e2e33;
+      --accent: #9ba6ff; --accent-soft: #22254a;
+      --warn-bg: #2a2210; --warn-line: #5b4a16; --warn-fg: #fcd34d;
+      --bad: #f48a80; --bad-soft: #3a1d1d; --ok-bg: #0f3a2c; --ok-fg: #6ee7b7;
+      --toast-bg: #f4f4f5; --toast-fg: #18181b; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1012; --panel: #18181b; --fg: #f4f4f5; --muted: #a1a1aa; --line: #2e2e33;
+    --accent: #9ba6ff; --accent-soft: #22254a;
+    --warn-bg: #2a2210; --warn-line: #5b4a16; --warn-fg: #fcd34d;
+    --bad: #f48a80; --bad-soft: #3a1d1d; --ok-bg: #0f3a2c; --ok-fg: #6ee7b7;
+    --toast-bg: #f4f4f5; --toast-fg: #18181b; color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 14px; line-height: 1.5;
+    padding-block: 28px 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; display: grid; gap: 22px; }
+  h1 { font-size: 22px; line-height: 1.25; font-weight: 600; margin: 0; text-wrap: balance; }
+  .lede { color: var(--muted); margin: 6px 0 0; max-width: 62ch; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .tracks { display: flex; gap: 8px; flex-wrap: wrap; }
+  .track {
+    border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 8px 14px; text-align: left;
+    display: grid; gap: 1px; min-width: 0;
+  }
+  .track b { font-weight: 600; }
+  .track span { color: var(--muted); font-size: 12px; }
+  .track[aria-selected="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+
+  .stage { display: grid; gap: 22px; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); align-items: start; }
+  @media (max-width: 860px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+
+  /* the mock sheet */
+  .mockcol { display: grid; gap: 10px; min-width: 0; }
+  .sheet {
+    position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    min-height: 470px; overflow: hidden; display: flex; flex-direction: column;
+  }
+  .sheet-head { padding: 16px 20px 0; }
+  .sheet-title { font-weight: 600; font-size: 16px; overflow-wrap: anywhere; }
+  .sheet-sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--line); padding: 0 20px; margin-top: 12px; }
+  .tab { padding: 8px 0; color: var(--muted); border-bottom: 2px solid transparent; font-size: 13px; }
+  .tab.on { color: var(--fg); border-bottom-color: var(--fg); font-weight: 500; }
+  .sheet-body { padding: 18px 20px 76px; display: grid; gap: 12px; align-content: start; }
+  .banner {
+    display: flex; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 12px; color: var(--muted); font-size: 13px; background: color-mix(in srgb, var(--line) 35%, transparent);
+  }
+  .spin { width: 16px; height: 16px; flex: none; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .notice {
+    border: 1px solid var(--warn-line); background: var(--warn-bg); color: var(--warn-fg); border-radius: 8px;
+    padding: 10px 12px; font-size: 13px; display: grid; gap: 8px; margin: 0 20px; margin-top: 14px;
+  }
+  .notice b { font-weight: 600; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: grid; gap: 10px; }
+  .row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo {
+    width: 32px; height: 32px; border-radius: 8px; background: var(--accent-soft); color: var(--accent);
+    display: grid; place-items: center; font-weight: 600; font-size: 12px; flex: none;
+  }
+  .grow { flex: 1; min-width: 0; }
+  .name { font-weight: 500; font-size: 13px; }
+  .sub { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .badge { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; white-space: nowrap; display: inline-flex; gap: 4px; align-items: center; }
+  .b-warm { background: var(--ok-bg); color: var(--ok-fg); }
+  .b-out { border: 1px solid var(--line); color: var(--muted); }
+  .b-ok { background: var(--ok-bg); color: var(--ok-fg); }
+  .b-bad { background: var(--bad-soft); color: var(--bad); }
+  .bar { height: 6px; border-radius: 999px; background: var(--line); flex: 1; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 100%; background: color-mix(in srgb, var(--fg) 55%, transparent); border-radius: 999px; }
+  .small { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .menu-btn { width: 32px; height: 32px; border: 0; background: transparent; border-radius: 6px; display: grid; place-items: center; color: var(--muted); }
+  .menu-btn:hover { background: var(--line); }
+  .menu-wrap { position: relative; flex: none; }
+  .menu {
+    position: absolute; right: 0; top: 34px; z-index: 5; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 8px; padding: 4px; min-width: 170px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.14);
+  }
+  .menu button { width: 100%; text-align: left; border: 0; background: transparent; padding: 7px 10px; border-radius: 6px; display: flex; gap: 8px; align-items: center; font-size: 13px; }
+  .menu button:hover { background: var(--line); }
+  .menu .danger { color: var(--bad); }
+  .inline-note {
+    border: 1px solid var(--warn-line); background: var(--warn-bg); color: var(--warn-fg); border-radius: 8px;
+    padding: 8px 10px; font-size: 12.5px;
+  }
+  .inline-note.bad { border-color: color-mix(in srgb, var(--bad) 40%, transparent); background: var(--bad-soft); color: var(--bad); }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 500; color: var(--fg); }
+  .btn.primary { background: var(--fg); color: var(--panel); border-color: var(--fg); }
+  .btn.quiet { color: var(--muted); }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .empty { color: var(--muted); font-size: 13px; margin: 0; }
+  .toast {
+    position: absolute; left: 16px; right: 16px; bottom: 14px; background: var(--toast-bg); color: var(--toast-fg);
+    border-radius: 10px; padding: 11px 14px; font-size: 13px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  }
+  .toast b { font-weight: 600; display: block; }
+  .toast span { opacity: 0.82; display: block; margin-top: 2px; }
+  .toast small { display: block; margin-top: 6px; opacity: 0.6; font-size: 11px; }
+  .mock-foot { color: var(--muted); font-size: 12px; }
+
+  .nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .chip {
+    width: 30px; height: 30px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel);
+    font-variant-numeric: tabular-nums; font-weight: 500; display: grid; place-items: center; font-size: 13px;
+  }
+  .chip[aria-current="step"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+  .spacer { flex: 1; }
+
+  /* the answers */
+  .notes { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; display: grid; gap: 14px; min-width: 0; }
+  .status { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; justify-self: start; }
+  .status.built { background: var(--ok-bg); color: var(--ok-fg); }
+  .status.prop { background: var(--accent-soft); color: var(--accent); }
+  .notes h2 { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 600; text-wrap: balance; }
+  dl { margin: 0; display: grid; gap: 12px; }
+  dt { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  dd { margin: 2px 0 0; max-width: 60ch; }
+  .caveat { border-top: 1px solid var(--line); padding-top: 12px; color: var(--muted); font-size: 12.5px; }
+  code { font-family: var(--mono); font-size: 12px; background: color-mix(in srgb, var(--line) 55%, transparent); padding: 1px 5px; border-radius: 4px; }
+  .legend { color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 14px; max-width: 80ch; }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+</style>
+
+<main class="wrap">
+  <header>
+    <h1>Disconnect with a dead key: the customer side</h1>
+    <p class="lede">A customer disconnects a sequencer whose API key no longer works. Click through what they see today in PR #1224, then a proposal for where the message should live. Example data and draft wording, not the real dashboard.</p>
+  </header>
+
+  <div class="tracks" role="tablist" aria-label="Track">
+    <button class="track" role="tab" id="tab-today" data-action="track" data-track="today"><b>Today, in PR #1224</b><span>Banner, then a toast on click 2</span></button>
+    <button class="track" role="tab" id="tab-proposed" data-action="track" data-track="proposed"><b>Proposal for the follow-up</b><span>The message stays on the domain</span></button>
+  </div>
+
+  <section class="stage" aria-live="polite">
+    <div class="mockcol">
+      <div class="sheet" id="sheet"></div>
+      <p class="mock-foot" id="mockfoot"></p>
+      <div class="nav" id="nav"></div>
+    </div>
+    <article class="notes" id="notes"></article>
+  </section>
+
+  <p class="legend">Screens follow the domain sheet's Sequencers tab in <code>DomainInboxSheet.tsx</code>: the banner, the card with its Warm-up and upload badges, the ⋯ menu and the toast text are the real ones. Not drawn: what staff see (today an error log and a Sentry event with the domain id), and the key form itself.</p>
+</main>
+
+<script>
+(function () {
+  var TOOL = 'Plusvibe';
+  var ICON = {
+    spin: '<svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.2-8.55"/></svg>',
+    flame: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.5-2.4 1.5-3.5a2.5 2.5 0 0 0 2 2.5z"/></svg>',
+    dots: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+    trash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
+    flag: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4h11l-1.5 4L16 12H5"/></svg>'
+  };
+
+  var MSG_MAY_RUN = "We couldn't switch warm-up off in the old sequencer. It may still be running there, so please check it.";
+
+  /* Each screen: what the mock draws, then the three answers. */
+  var TRACKS = {
+    today: {
+      status: 'built', label: 'Built in PR #1224',
+      foot: 'Open the ⋯ menu and choose Disconnect, or use Next.',
+      steps: [
+        { title: 'Before the click', card: { menu: true, badge: 'ok' }, count: 1,
+          sees: 'The card looks like any other sequencer. Nothing tells the customer the key stopped working.',
+          lives: 'Nowhere. The badge shows the upload status, and I have not traced whether a dead key changes it.',
+          next: 'Open the ⋯ menu and choose Disconnect.' },
+        { title: 'Click 1: the job runs', banner: true, card: { menu: false, badge: 'ok' }, count: 1,
+          sees: 'The banner "Updating warm-up in ' + TOOL + '". The ⋯ menu and Add sequencer are hidden while it runs. No toast on this click.',
+          lives: 'The banner, only while the job runs.',
+          next: 'Wait. With the PR the lock ends after one attempt. Before the PR it lasted about 33 minutes.' },
+        { title: 'After click 1: the job gave up', card: { menu: true, badge: 'ok' }, count: 1,
+          sees: 'The banner is gone and the card is unchanged. Nothing says that switching warm-up off failed.',
+          lives: 'Nowhere the customer can see. Staff get an error log and a Sentry event.',
+          next: 'Click Disconnect again. Fixing the key now does not change this: saving a key does not clear the mark the first click left.' },
+        { title: 'Click 2: the link is removed', empty: true, count: 0, toast: { head: 'Sequencer disconnected', body: MSG_MAY_RUN + ' This domain has no warm-up sequencer now.' },
+          sees: 'The card is gone and a toast says so, with the line about warm-up possibly still running.',
+          lives: 'The toast only. It disappears after a few seconds and is not saved.',
+          next: 'Go and check warm-up in ' + TOOL + ' by hand. Nothing on the domain points there any more.' }
+      ],
+      advance: { 0: 1, 2: 3 }
+    },
+    proposed: {
+      status: 'prop', label: 'Proposal, not built',
+      foot: 'Open the ⋯ menu and choose Disconnect, use the buttons on the card, or use Next.',
+      steps: [
+        { title: 'Before the click: the key is flagged', card: { menu: true, badge: 'bad', note: 'bad', noteText: TOOL + ' rejected the API key. Warm-up cannot be changed there until you update it.', actions: [{ t: 'Update API key', primary: true, hint: 'Opens this account\'s key form. Saving a valid key sets the account back to valid.' }] }, count: 1,
+          sees: 'A "Key invalid" badge and one sentence on the card, before the customer tries anything.',
+          lives: 'On the card, for as long as the key is invalid.',
+          next: 'Update the key, or Disconnect. Needs the invalid state shown here: accounts already carry an Invalid badge in other views, and I have not traced whether this flow sets it.' },
+        { title: 'Click 1: the job runs', banner: true, card: { menu: false, badge: 'bad', note: 'bad', noteText: TOOL + ' rejected the API key. Warm-up cannot be changed there until you update it.' }, count: 1,
+          sees: 'The same banner as today for the one attempt. Still no toast on this click.',
+          lives: 'The banner, only while the job runs.',
+          next: 'Wait for the attempt to end.' },
+        { title: 'After click 1: it could not switch warm-up off', card: { menu: true, badge: 'bad', note: 'warn', noteHtml: '<b>Warm-up was not switched off in ' + TOOL + '.</b> It may still be running there. Update the key and Disconnect again to switch it off first, or disconnect without that.', actions: [{ t: 'Update API key', primary: true, hint: 'Opens this account\'s key form. Needs the follow-up: saving a key clears the "could not switch off" mark.' }, { t: 'Disconnect anyway', go: 3 }] }, count: 1,
+          sees: 'The failure, in words, on the card, with two clear choices.',
+          lives: 'On the card. It stays until the customer acts.',
+          next: 'Update the key and try again, or Disconnect anyway and accept that warm-up may keep running.' },
+        { title: 'After Disconnect anyway: the link is removed', empty: true, count: 0, domainNotice: true, toast: { head: 'Sequencer disconnected', body: 'Warm-up may still be running in ' + TOOL + '.' },
+          sees: 'The toast, plus a notice at the top of the domain that stays after the toast is gone.',
+          lives: 'On the domain, until the customer dismisses it. The toast is only the first signal.',
+          next: 'Open ' + TOOL + ' and pause warm-up for these inboxes, then dismiss the notice. Same state as option 1 of the A to B follow-up, so one notice covers both.' }
+      ],
+      advance: { 0: 1, 2: 3 }
+    }
+  };
+
+  var state = { track: 'today', step: 0, menu: false, hint: '', dismissed: false };
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); };
+
+  function badgeHtml(kind) {
+    if (kind === 'bad') return '<span class="badge b-bad">Key invalid</span>';
+    return '<span class="badge b-ok">Uploaded</span>';
+  }
+
+  function cardHtml(c) {
+    var menu = '';
+    if (c.menu) {
+      menu = '<div class="menu-wrap"><button class="menu-btn" data-action="menu" aria-label="Actions for ' + TOOL + '" aria-expanded="' + state.menu + '">' + ICON.dots + '</button>' +
+        (state.menu ? '<div class="menu" role="menu"><button role="menuitem" data-action="disconnect" class="danger">' + ICON.trash + 'Disconnect</button></div>' : '') + '</div>';
+    }
+    var note = '';
+    if (c.note) {
+      var cls = c.note === 'bad' ? 'inline-note bad' : 'inline-note';
+      var inner = c.noteHtml ? c.noteHtml : esc(c.noteText);
+      var acts = '';
+      if (c.actions) {
+        acts = '<div class="actions">' + c.actions.map(function (a, i) {
+          return '<button class="btn' + (a.primary ? ' primary' : '') + '" data-action="' + (a.go ? 'go' : 'hint') + '" data-go="' + (a.go || '') + '" data-i="' + i + '">' + esc(a.t) + '</button>';
+        }).join('') + '</div>' + (state.hint ? '<p class="hint">' + esc(state.hint) + '</p>' : '');
+      }
+      note = '<div class="' + cls + '">' + inner + acts + '</div>';
+    }
+    return '<div class="card">' +
+      '<div class="row"><div class="logo" aria-hidden="true">PV</div>' +
+      '<div class="grow"><div class="name">' + TOOL + '</div><div class="sub">ops@northwind-mail.com · Outbound workspace</div></div>' +
+      '<span class="badge b-warm">' + ICON.flame + 'Warm-up</span>' + badgeHtml(c.badge) + menu + '</div>' +
+      '<div class="row"><div class="bar"><i></i></div><span class="small">3/3 uploaded</span></div>' + note + '</div>';
+  }
+
+  function render() {
+    var tr = TRACKS[state.track], s = tr.steps[state.step];
+    ['today', 'proposed'].forEach(function (k) { $('tab-' + k).setAttribute('aria-selected', String(k === state.track)); });
+
+    var body = '';
+    if (s.banner) body += '<div class="banner">' + ICON.spin + '<span>Updating warm-up in ' + TOOL + '. You can change sequencers again when this is done.</span></div>';
+    if (s.card) body += cardHtml(s.card);
+    if (s.empty) body += '<p class="empty">No sequencer. Inboxes are not uploaded and warm-up has not started.</p>';
+
+    var notice = '';
+    if (s.domainNotice && !state.dismissed) {
+      notice = '<div class="notice"><div>' + ICON.flag + ' <b>Warm-up may still be running in ' + TOOL + '.</b> You disconnected it without switching warm-up off. Open ' + TOOL + ' and pause warm-up for these inboxes.</div>' +
+        '<div><button class="btn" data-action="dismiss">Got it</button></div></div>';
+    }
+    var toast = s.toast ? '<div class="toast" role="status"><b>' + esc(s.toast.head) + '</b><span>' + esc(s.toast.body) + '</span><small>Toast. Disappears after a few seconds.</small></div>' : '';
+
+    $('sheet').innerHTML =
+      '<div class="sheet-head"><div class="sheet-title">northwind-mail.com</div><div class="sheet-sub">3 inboxes · example data</div></div>' +
+      '<div class="tabs"><span class="tab">Inboxes</span><span class="tab on">Sequencers (' + s.count + ')</span></div>' +
+      notice + '<div class="sheet-body">' + body + '</div>' + toast;
+
+    $('mockfoot').textContent = tr.foot;
+
+    var chips = tr.steps.map(function (_, i) {
+      return '<button class="chip" data-action="step" data-i="' + i + '"' + (i === state.step ? ' aria-current="step"' : '') + ' aria-label="Screen ' + (i + 1) + '">' + (i + 1) + '</button>';
+    }).join('');
+    $('nav').innerHTML = chips + '<span class="spacer"></span>' +
+      '<button class="btn" data-action="back"' + (state.step === 0 ? ' disabled' : '') + '>Back</button>' +
+      '<button class="btn primary" data-action="next"' + (state.step === tr.steps.length - 1 ? ' disabled' : '') + '>Next</button>';
+
+    $('notes').innerHTML =
+      '<span class="status ' + tr.status + '">' + esc(tr.label) + '</span>' +
+      '<h2>' + (state.step + 1) + '. ' + esc(s.title) + '</h2>' +
+      '<dl><div><dt>The customer sees</dt><dd>' + esc(s.sees) + '</dd></div>' +
+      '<div><dt>Where the message lives</dt><dd>' + esc(s.lives) + '</dd></div>' +
+      '<div><dt>What they can do next</dt><dd>' + esc(s.next) + '</dd></div></dl>' +
+      (state.track === 'proposed' ? '<p class="caveat">Draft wording for discussion. The invalid badge, the saved notice and the "clear the mark when a key is saved" rule are not in PR #1224.</p>' : '<p class="caveat">Read from the code and the tests in PR #1224. Not yet seen on UAT.</p>');
+  }
+
+  function setStep(i) {
+    state.step = i; state.menu = false; state.hint = '';
+    if (i !== 3) state.dismissed = false;
+    render();
+    try { history.replaceState(null, '', '#' + state.track); } catch (e) {}
+  }
+
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-action]');
+    if (!el) { if (state.menu) { state.menu = false; render(); } return; }
+    var a = el.getAttribute('data-action'), tr = TRACKS[state.track];
+    if (a === 'track') { state.track = el.getAttribute('data-track'); setStep(0); }
+    else if (a === 'step') setStep(+el.getAttribute('data-i'));
+    else if (a === 'next') setStep(Math.min(state.step + 1, tr.steps.length - 1));
+    else if (a === 'back') setStep(Math.max(state.step - 1, 0));
+    else if (a === 'menu') { state.menu = !state.menu; render(); }
+    else if (a === 'disconnect') { var to = tr.advance[state.step]; setStep(to === undefined ? state.step : to); }
+    else if (a === 'go') setStep(+el.getAttribute('data-go'));
+    else if (a === 'hint') { var act = tr.steps[state.step].card.actions[+el.getAttribute('data-i')]; state.hint = act.hint || ''; render(); }
+    else if (a === 'dismiss') { state.dismissed = true; render(); }
+  });
+
+  function fromHash() {
+    var h = (location.hash || '').replace('#', '');
+    if (TRACKS[h]) state.track = h;
+  }
+  window.addEventListener('hashchange', function () { fromHash(); state.step = 0; render(); });
+  fromHash();
+  render();
+})();
+</script>
